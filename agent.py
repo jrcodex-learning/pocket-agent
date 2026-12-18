@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import requests
 from dotenv import load_dotenv
 from google import genai
@@ -7,6 +9,7 @@ load_dotenv()  # reads GEMINI_API_KEY from the .env file
 client = genai.Client()
 MODEL = "gemini-3.5-flash-lite"
 HEADERS = {"User-Agent": "pocket-agent (a learning project)"}
+WORKSPACE = Path("workspace")
 
 
 # Chapter 3: a tool is an ordinary Python function. The docstring is what the model reads.
@@ -43,7 +46,35 @@ def search_wikipedia(query: str) -> str:
     return page["title"] + ": " + page["extract"][:1500]  # the opening paragraphs, at most 1500 letters
 
 
-TOOLS = [calculate, get_weather, search_wikipedia]
+# Chapter 6: tools that touch your files, only inside the workspace folder
+def list_notes() -> str:
+    """List the note files in the workspace folder."""
+    names = [file.name for file in WORKSPACE.glob("*.txt")]
+    if not names:
+        return "No notes yet."
+    return ", ".join(names)
+
+
+def read_note(name: str) -> str:
+    """Read one note file from the workspace folder, for example ideas.txt."""
+    path = WORKSPACE / Path(name).name  # .name drops any folders, so it can't leave the workspace
+    if not path.exists():
+        return f"Error: there is no note called {path.name}"
+    return path.read_text(encoding="utf-8")
+
+
+def save_note(name: str, text: str) -> str:
+    """Save text as a new .txt note in the workspace folder. It never replaces an existing note."""
+    path = WORKSPACE / Path(name).name
+    if path.suffix != ".txt":
+        return "Error: note names must end in .txt"
+    if path.exists():
+        return f"Error: {path.name} already exists. Choose another name."
+    path.write_text(text, encoding="utf-8")
+    return f"Saved {path.name}"
+
+
+TOOLS = [calculate, get_weather, search_wikipedia, list_notes, read_note, save_note]
 TOOLS_BY_NAME = {tool.__name__: tool for tool in TOOLS}
 
 
