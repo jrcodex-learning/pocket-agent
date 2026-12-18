@@ -3,7 +3,7 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 load_dotenv()  # reads GEMINI_API_KEY from the .env file
 client = genai.Client()
@@ -80,12 +80,15 @@ TOOLS_BY_NAME = {tool.__name__: tool for tool in TOOLS}
 # Chapter 7: instructions the model reads before every conversation
 INSTRUCTIONS = """You are a helpful study assistant.
 Use your tools whenever they help: never do arithmetic in your head, and look facts up instead of guessing.
+If a tool returns an error, fix your request or explain the problem. Never work around a tool's rules.
 Keep answers short and say which tools you used."""
 
 
 # Chapter 4: the agent loop
 def run_tool(name, args):
-    tool = TOOLS_BY_NAME[name]
+    tool = TOOLS_BY_NAME.get(name)
+    if tool is None:
+        return f"Error: there is no tool called {name}"
     try:
         return str(tool(**args))
     except Exception as error:  # chapter 5: the internet can fail, so tell the model instead of crashing
@@ -99,7 +102,10 @@ def run_agent(history, show_step=print, max_steps=8):
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),  # we run the loop
     )
     for step in range(max_steps):
-        response = client.models.generate_content(model=MODEL, contents=history, config=config)
+        try:
+            response = client.models.generate_content(model=MODEL, contents=history, config=config)
+        except errors.APIError as error:  # chapter 8: busy (503), too many requests (429), bad key (400)
+            return f"The AI service said: {error.code} {error.status}. Wait a minute, then ask again."
         history.append(response.candidates[0].content)  # keep what the model said or asked for
         if not response.function_calls:
             return response.text  # no tool wanted: this is the answer
