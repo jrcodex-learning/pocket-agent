@@ -77,6 +77,11 @@ def save_note(name: str, text: str) -> str:
 TOOLS = [calculate, get_weather, search_wikipedia, list_notes, read_note, save_note]
 TOOLS_BY_NAME = {tool.__name__: tool for tool in TOOLS}
 
+# Chapter 7: instructions the model reads before every conversation
+INSTRUCTIONS = """You are a helpful study assistant.
+Use your tools whenever they help: never do arithmetic in your head, and look facts up instead of guessing.
+Keep answers short and say which tools you used."""
+
 
 # Chapter 4: the agent loop
 def run_tool(name, args):
@@ -89,6 +94,7 @@ def run_tool(name, args):
 
 def run_agent(history, show_step=print, max_steps=8):
     config = types.GenerateContentConfig(
+        system_instruction=INSTRUCTIONS,
         tools=TOOLS,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),  # we run the loop
     )
